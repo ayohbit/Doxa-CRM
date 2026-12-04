@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { fmtMoneyFull } from "@/lib/format";
 import {
   Phone,
   MessageSquare,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import type { Opportunity } from "@/lib/types";
 import OpportunityActionModal, { type ModalKind } from "@/components/opportunity-action-modal";
+import type { CustomField } from "@/lib/api";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -42,7 +44,13 @@ function ActionButton({
   );
 }
 
-export default function OpportunityCard({ opp }: { opp: Opportunity }) {
+export default function OpportunityCard({
+  opp,
+  fields,
+}: {
+  opp: Opportunity;
+  fields?: CustomField[];
+}) {
   const [modal, setModal] = useState<ModalKind>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -70,14 +78,37 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
     window.location.href = `tel:${tel}`;
   }
 
+  const fieldValues: Record<string, unknown> = {
+    name: opp.name,
+    stage: opp.stageId,
+    adSet: opp.adSet,
+    revenueMonthly: opp.revenueMonthly,
+    createdOn: opp.createdOn,
+    value: opp.value,
+    email: opp.email,
+    phone: opp.phone,
+    ...opp.customFields,
+  };
+
   return (
     <>
       <article className="relative cursor-pointer rounded-md border border-[var(--grid)] bg-white p-3 shadow-sm transition-shadow hover:shadow-md">
         <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">{opp.name}</h3>
         <div className="mt-1.5">
-          {opp.adSet && <Row label="Ad Set" value={opp.adSet} />}
-          {opp.revenueMonthly && <Row label="Revenue Monthly" value={opp.revenueMonthly} />}
-          <Row label="Created on" value={opp.createdOn} />
+          {fields
+            ? fields.map((field) => {
+                const value = fieldValues[field.fieldKey];
+                if (value == null || value === "") return null;
+                const text = field.fieldType === "CURRENCY" || field.fieldType === "NUMBER"
+                  ? field.fieldType === "CURRENCY" ? fmtMoneyFull(Number(value)) : String(value)
+                  : String(value);
+                return <Row key={field.id} label={field.label} value={text} />;
+              })
+            : <>
+                {opp.adSet && <Row label="Ad Set" value={opp.adSet} />}
+                {opp.revenueMonthly && <Row label="Revenue Monthly" value={opp.revenueMonthly} />}
+                <Row label="Created on" value={opp.createdOn} />
+              </>}
           {opp.hasWrapUp && (
             <p className="mt-1 text-[10px] font-medium text-emerald-600">Wrap-up registrado</p>
           )}

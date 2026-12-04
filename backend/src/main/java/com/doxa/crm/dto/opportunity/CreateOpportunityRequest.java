@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 
 public record CreateOpportunityRequest(
@@ -12,6 +13,7 @@ public record CreateOpportunityRequest(
         BigDecimal value,
         String adSet,
         String revenueMonthly,
-        UUID assignedUserId
+        UUID assignedUserId,
+        Map<String, Object> customFields
 ) {
 }

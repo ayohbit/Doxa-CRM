@@ -51,6 +51,7 @@ public class OpportunityService {
     private final StageHistoryRepository stageHistoryRepository;
     private final PipelineService pipelineService;
     private final TelegramNotificationService telegramNotificationService;
+    private final NativeCustomFieldService nativeCustomFieldService;
 
     @Transactional(readOnly = true)
     public PageResponse<OpportunityResponse> list(
@@ -111,6 +112,7 @@ public class OpportunityService {
                 .value(request.value() != null ? request.value() : java.math.BigDecimal.ZERO)
                 .adSet(request.adSet())
                 .revenueMonthly(request.revenueMonthly())
+                .customFields(nativeCustomFieldService.validate(user, "opportunities", request.customFields()))
                 .source(OpportunitySource.MANUAL)
                 .assignedUser(assignedUser)
                 .status(OpportunityStatus.OPEN)
@@ -163,6 +165,10 @@ public class OpportunityService {
         if (request.lostReason() != null) {
             opportunity.setLostReason(request.lostReason());
         }
+        if (request.customFields() != null) {
+            opportunity.setCustomFields(
+                    nativeCustomFieldService.validate(user, "opportunities", request.customFields()));
+        }
 
         return CrmMapper.toOpportunityResponse(
                 opportunityRepository.save(opportunity),
@@ -195,6 +201,8 @@ public class OpportunityService {
     public void delete(AuthUser user, UUID id) {
         Opportunity opportunity = findOwned(id, user.getLicenseId());
         verifyAccess(opportunity, user);
+        stageHistoryRepository.deleteByOpportunity_Id(id);
+        opportunityCallRepository.deleteByOpportunity_Id(id);
         opportunityRepository.delete(opportunity);
     }
 

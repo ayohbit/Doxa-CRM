@@ -1,8 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ApiError, createOpportunity, listContacts } from "@/lib/api";
+import {
+  ApiError,
+  createOpportunity,
+  getActiveObject,
+  listContacts,
+  type CustomField,
+} from "@/lib/api";
 import type { Contact, Stage } from "@/lib/types";
+import CustomFieldsInputs from "@/components/custom-fields-inputs";
 
 type Props = {
   stages: Stage[];
@@ -31,6 +38,8 @@ export default function AddOpportunityModal({ stages, onClose, onCreated }: Prop
   const [revenueMonthly, setRevenueMonthly] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customFieldDefinitions, setCustomFieldDefinitions] = useState<CustomField[]>([]);
+  const [customFields, setCustomFields] = useState<Record<string, unknown>>({});
 
   useEffect(() => {
     listContacts({ size: 200 })
@@ -49,6 +58,25 @@ export default function AddOpportunityModal({ stages, onClose, onCreated }: Prop
     }
   }, [stages, stageSlug]);
 
+  useEffect(() => {
+    getActiveObject("opportunities")
+      .then((detail) => {
+        const fields = detail.fields
+          .filter((field) => ![
+            "name", "stage", "stageSlug", "adSet", "revenueMonthly", "createdOn",
+            "value", "email", "phone", "createdAt",
+          ].includes(field.fieldKey))
+          .sort((left, right) => left.positionOrder - right.positionOrder);
+        setCustomFieldDefinitions(fields);
+        setCustomFields(Object.fromEntries(
+          fields.map((field) => [field.fieldKey, field.fieldType === "BOOLEAN" ? false : null])
+        ));
+      })
+      .catch((reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : "Não foi possível carregar os campos adicionais.");
+      });
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!contactId) {
@@ -64,6 +92,7 @@ export default function AddOpportunityModal({ stages, onClose, onCreated }: Prop
         value: value ? Number(value) : undefined,
         adSet: adSet || undefined,
         revenueMonthly: revenueMonthly || undefined,
+        customFields,
       });
       onCreated();
       onClose();
@@ -134,6 +163,11 @@ export default function AddOpportunityModal({ stages, onClose, onCreated }: Prop
               className="mt-1 w-full rounded border border-[var(--grid)] px-2 py-1.5 text-[13px]"
             />
           </label>
+          <CustomFieldsInputs
+            fields={customFieldDefinitions}
+            values={customFields}
+            onChange={(fieldKey, fieldValue) => setCustomFields((current) => ({ ...current, [fieldKey]: fieldValue }))}
+          />
           <label className="block text-[12px] font-medium text-[var(--text-secondary)]">
             Revenue Monthly
             <input

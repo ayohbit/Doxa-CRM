@@ -40,7 +40,8 @@ public final class CrmMapper {
                 phoneE164,
                 whatsAppUrl,
                 hasWrapUp,
-                callScore
+                callScore,
+                opportunity.getCustomFields()
         );
     }
 
@@ -51,7 +52,8 @@ public final class CrmMapper {
                 contact.getEmail(),
                 contact.getPhone(),
                 contact.getTags(),
-                DateFormatter.formatContactDate(contact.getCreatedAt())
+                DateFormatter.formatContactDate(contact.getCreatedAt()),
+                contact.getCustomFields()
         );
     }
 }

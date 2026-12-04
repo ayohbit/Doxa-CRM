@@ -13,4 +13,6 @@ public interface OpportunityCallRepository extends JpaRepository<OpportunityCall
     Optional<OpportunityCall> findByOpportunity_Id(UUID opportunityId);
 
     List<OpportunityCall> findByOpportunity_IdIn(Collection<UUID> opportunityIds);
+
+    void deleteByOpportunity_Id(UUID opportunityId);
 }

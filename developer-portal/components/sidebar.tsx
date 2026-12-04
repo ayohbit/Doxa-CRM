@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, KeyRound, LogOut, Network, SunMoon } from "lucide-react";
+import { BookOpen, Boxes, KeyRound, LogOut, Network, SunMoon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { clearToken } from "@/lib/auth";
 import type { CurrentUser } from "@/lib/api";
@@ -11,6 +11,7 @@ const items = [
   { label: "API Docs", href: "/", icon: BookOpen },
   { label: "Tokens", href: "/tokens", icon: KeyRound, admin: true },
   { label: "MCP Server", href: "/mcp", icon: Network },
+  { label: "Objetos & Layout", href: "/builder", icon: Boxes, admin: true },
 ];
 
 export default function Sidebar({ user }: { user: CurrentUser }) {

@@ -98,7 +98,8 @@ public class DashboardService {
                     day.format(DAY_LABEL),
                     spend,
                     cashCollected,
-                    cashCollected
+                    cashCollected,
+                    leads
             ));
         }
         return points;

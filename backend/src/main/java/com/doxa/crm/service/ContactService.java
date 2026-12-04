@@ -35,6 +35,7 @@ public class ContactService {
     private final ContactRepository contactRepository;
     private final LicenseRepository licenseRepository;
     private final OpportunityRepository opportunityRepository;
+    private final NativeCustomFieldService nativeCustomFieldService;
 
     @Transactional(readOnly = true)
     public PageResponse<ContactResponse> list(AuthUser user, String search, int page, int size) {
@@ -71,6 +72,7 @@ public class ContactService {
                 .phone(request.phone())
                 .phoneE164(phoneE164)
                 .tags(request.tags() != null ? new ArrayList<>(request.tags()) : new ArrayList<>())
+                .customFields(nativeCustomFieldService.validate(user, "contacts", request.customFields()))
                 .dedupeKey(PhoneNormalizer.dedupeKey(request.email(), phoneE164))
                 .build();
 
@@ -94,6 +96,9 @@ public class ContactService {
         }
         if (request.tags() != null) {
             contact.setTags(new ArrayList<>(request.tags()));
+        }
+        if (request.customFields() != null) {
+            contact.setCustomFields(nativeCustomFieldService.validate(user, "contacts", request.customFields()));
         }
 
         contact.setDedupeKey(PhoneNormalizer.dedupeKey(contact.getEmail(), contact.getPhoneE164()));

@@ -1,6 +1,7 @@
 package com.doxa.crm.dto.opportunity;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 
 public record OpportunityResponse(
@@ -17,6 +18,7 @@ public record OpportunityResponse(
         String phoneE164,
         String whatsAppUrl,
         boolean hasWrapUp,
-        BigDecimal callScore
+        BigDecimal callScore,
+        Map<String, Object> customFields
 ) {
 }

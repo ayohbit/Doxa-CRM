@@ -18,6 +18,129 @@ import type {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
+export type CustomFieldType = "TEXT" | "NUMBER" | "CURRENCY" | "SELECT" | "DATE" | "BOOLEAN";
+
+export type CustomField = {
+  id: string;
+  objectId: string;
+  fieldKey: string;
+  label: string;
+  fieldType: CustomFieldType;
+  required: boolean;
+  optionsJson: string[];
+  section: string;
+  positionOrder: number;
+  gridWidth: number;
+  showInKanban: boolean;
+  showInTable: boolean;
+};
+
+export type CustomObject = {
+  id: string;
+  name: string;
+  label: string;
+  pluralLabel: string;
+  icon: string;
+  menuOrder: number;
+  active: boolean;
+};
+
+export type CustomObjectDetail = {
+  object: CustomObject;
+  fields: CustomField[];
+};
+
+export type UiLayout = {
+  pageKey: string;
+  layoutJson: Record<string, unknown>;
+  updatedAt: string | null;
+};
+
+export type ObjectRecord = {
+  id: string;
+  objectName: string;
+  dataJson: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DashboardWidgetType =
+  | "funnel_summary"
+  | "kpi_card"
+  | "line_chart"
+  | "funnel_dropoff"
+  | "custom_object_metric";
+export type DashboardChartType = "bar" | "line" | "area" | "pie" | "kpi";
+export type DashboardWidget = {
+  id: string;
+  widgetType: DashboardWidgetType;
+  title: string;
+  metricSource: "native" | "custom_objects";
+  chartType: DashboardChartType;
+  positionOrder: number;
+  colSpan: 1 | 2 | 4;
+  visible: boolean;
+  metricKey: string | null;
+  objectName: string | null;
+  fieldKey: string | null;
+  aggregation: "count" | "sum" | "group" | null;
+};
+export type DashboardWidgetDraft = Omit<DashboardWidget, "id" | "positionOrder">;
+export type DashboardLayout = {
+  widgets: DashboardWidget[];
+};
+
+export type ReportFilter = {
+  field: string;
+  operator: "equals" | "contains" | "gt" | "lt" | "between";
+  value: string;
+  valueTo?: string | null;
+};
+
+export type ReportDefinition = {
+  id: string;
+  name: string;
+  description: string;
+  targetObject: string;
+  selectedFields: string[];
+  filters: ReportFilter[];
+  groupBy: string | null;
+  aggregation: "count" | "sum";
+  aggregateField: string | null;
+  chartType: "table" | "bar" | "line" | "pie";
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ReportColumn = {
+  key: string;
+  label: string;
+  fieldType: string;
+  options: string[];
+};
+
+export type ReportSource = {
+  targetObject: string;
+  label: string;
+  fields: ReportColumn[];
+};
+
+export type ReportPreview = {
+  columns: ReportColumn[];
+  rows: Record<string, unknown>[];
+  summary: {
+    totalRows: number;
+    aggregation: "count" | "sum";
+    totalValue: number;
+    groups: { label: string; count: number; value: number }[];
+  };
+  page: number;
+  size: number;
+  totalPages: number;
+};
+
+export type ReportDefinitionInput = Omit<ReportDefinition, "id" | "createdAt" | "updatedAt">;
+
 export class ApiError extends Error {
   status: number;
 
@@ -71,6 +194,50 @@ export function getMe() {
   return request<User>("/api/auth/me");
 }
 
+export function listActiveObjects() {
+  return request<CustomObjectDetail[]>("/api/objects");
+}
+
+export function getActiveObject(objectName: string) {
+  return request<CustomObjectDetail>(`/api/objects/${encodeURIComponent(objectName)}`);
+}
+
+export function getUiLayout(pageKey: string) {
+  return request<UiLayout>(`/api/admin/layouts/${encodeURIComponent(pageKey)}`);
+}
+
+export function listObjectRecords(objectName: string, page = 0, size = 100) {
+  const search = new URLSearchParams({ page: String(page), size: String(size) });
+  return request<Page<ObjectRecord>>(
+    `/api/objects/${encodeURIComponent(objectName)}/records?${search.toString()}`
+  );
+}
+
+export function createObjectRecord(objectName: string, dataJson: Record<string, unknown>) {
+  return request<ObjectRecord>(`/api/objects/${encodeURIComponent(objectName)}/records`, {
+    method: "POST",
+    body: JSON.stringify({ dataJson }),
+  });
+}
+
+export function updateObjectRecord(
+  objectName: string,
+  recordId: string,
+  dataJson: Record<string, unknown>
+) {
+  return request<ObjectRecord>(
+    `/api/objects/${encodeURIComponent(objectName)}/records/${encodeURIComponent(recordId)}`,
+    { method: "PUT", body: JSON.stringify({ dataJson }) }
+  );
+}
+
+export function deleteObjectRecord(objectName: string, recordId: string) {
+  return request<void>(
+    `/api/objects/${encodeURIComponent(objectName)}/records/${encodeURIComponent(recordId)}`,
+    { method: "DELETE" }
+  );
+}
+
 export function getPipelineBoard() {
   return request<PipelineBoard>("/api/pipelines/board");
 }
@@ -102,6 +269,7 @@ export function createContact(body: {
   email?: string;
   phone?: string;
   tags?: string[];
+  customFields?: Record<string, unknown>;
 }) {
   return request<Contact>("/api/contacts", {
     method: "POST",
@@ -116,6 +284,7 @@ export function createOpportunity(body: {
   adSet?: string;
   revenueMonthly?: string;
   assignedUserId?: string;
+  customFields?: Record<string, unknown>;
 }) {
   return request<Opportunity>("/api/opportunities", {
     method: "POST",
@@ -157,6 +326,76 @@ export function getDashboardFunnel(params: {
   adSet?: string;
 }) {
   return request<FunnelStep[]>(`/api/dashboard/funnel?${dashboardQuery(params)}`);
+}
+
+export function getDashboardLayout() {
+  return request<DashboardLayout>("/api/dashboard/layout");
+}
+
+export function saveDashboardLayout(widgets: DashboardWidget[]) {
+  return request<DashboardLayout>("/api/dashboard/layout", {
+    method: "PUT",
+    body: JSON.stringify({ widgets }),
+  });
+}
+
+export function createDashboardWidget(widget: DashboardWidgetDraft) {
+  return request<DashboardLayout>("/api/dashboard/widgets", {
+    method: "POST",
+    body: JSON.stringify(widget),
+  });
+}
+
+export function deleteDashboardWidget(widgetId: string) {
+  return request<DashboardLayout>(`/api/dashboard/widgets/${encodeURIComponent(widgetId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function listReportSources() {
+  return request<ReportSource[]>("/api/reports/sources");
+}
+
+export function listReports() {
+  return request<ReportDefinition[]>("/api/reports");
+}
+
+export function getReport(reportId: string) {
+  return request<ReportDefinition>(`/api/reports/${encodeURIComponent(reportId)}`);
+}
+
+export function previewReport(definition: ReportDefinitionInput & { page?: number; size?: number }) {
+  return request<ReportPreview>("/api/reports/preview", {
+    method: "POST",
+    body: JSON.stringify(definition),
+  });
+}
+
+export function createReport(definition: ReportDefinitionInput) {
+  return request<ReportDefinition>("/api/reports", {
+    method: "POST",
+    body: JSON.stringify(definition),
+  });
+}
+
+export function updateReport(reportId: string, definition: ReportDefinitionInput) {
+  return request<ReportDefinition>(`/api/reports/${encodeURIComponent(reportId)}`, {
+    method: "PUT",
+    body: JSON.stringify(definition),
+  });
+}
+
+export function deleteReport(reportId: string) {
+  return request<void>(`/api/reports/${encodeURIComponent(reportId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function runReport(reportId: string, page = 0, size = 25) {
+  const search = new URLSearchParams({ page: String(page), size: String(size) });
+  return request<ReportPreview>(
+    `/api/reports/${encodeURIComponent(reportId)}/run?${search.toString()}`
+  );
 }
 
 export function getDashboardAdSets() {

@@ -1,6 +1,7 @@
 package com.doxa.crm.dto.contact;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public record ContactResponse(
@@ -9,6 +10,7 @@ public record ContactResponse(
         String email,
         String phone,
         List<String> tags,
-        String created
+        String created,
+        Map<String, Object> customFields
 ) {
 }

@@ -36,6 +36,9 @@ public class ApiTokenService {
             "opportunities:read",
             "opportunities:write",
             "dashboard:read",
+            "dashboard:write",
+            "reports:read",
+            "reports:write",
             "integrations:read",
             "integrations:write",
             "mcp:access"

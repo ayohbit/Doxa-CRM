@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { ApiError, createContact } from "@/lib/api";
+import { useEffect, useState } from "react";
+import { ApiError, createContact, getActiveObject, type CustomField } from "@/lib/api";
+import CustomFieldsInputs from "@/components/custom-fields-inputs";
 
 type Props = {
   onClose: () => void;
@@ -27,6 +28,24 @@ export default function AddContactModal({ onClose, onCreated }: Props) {
   const [tags, setTags] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customFieldDefinitions, setCustomFieldDefinitions] = useState<CustomField[]>([]);
+  const [customFields, setCustomFields] = useState<Record<string, unknown>>({});
+
+  useEffect(() => {
+    getActiveObject("contacts")
+      .then((detail) => {
+        const fields = detail.fields
+          .filter((field) => !["name", "email", "phone", "tags", "createdAt"].includes(field.fieldKey))
+          .sort((left, right) => left.positionOrder - right.positionOrder);
+        setCustomFieldDefinitions(fields);
+        setCustomFields(Object.fromEntries(
+          fields.map((field) => [field.fieldKey, field.fieldType === "BOOLEAN" ? false : null])
+        ));
+      })
+      .catch((reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : "Não foi possível carregar os campos adicionais.");
+      });
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,6 +61,7 @@ export default function AddContactModal({ onClose, onCreated }: Props) {
         email: email || undefined,
         phone: phone || undefined,
         tags: tagList.length ? tagList : undefined,
+        customFields,
       });
       onCreated();
       onClose();
@@ -101,6 +121,11 @@ export default function AddContactModal({ onClose, onCreated }: Props) {
               className="mt-1 w-full rounded border border-[var(--grid)] px-2 py-1.5 text-[13px]"
             />
           </label>
+          <CustomFieldsInputs
+            fields={customFieldDefinitions}
+            values={customFields}
+            onChange={(fieldKey, value) => setCustomFields((current) => ({ ...current, [fieldKey]: value }))}
+          />
           {error && <p className="text-[12px] text-red-600">{error}</p>}
           <button
             type="submit"

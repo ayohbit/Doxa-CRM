@@ -21,6 +21,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 @Entity
@@ -80,6 +81,11 @@ public class Opportunity {
 
     @Column(name = "lost_reason")
     private String lostReason;
+
+    @Column(name = "custom_fields", columnDefinition = "jsonb", nullable = false)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Builder.Default
+    private Map<String, Object> customFields = Map.of();
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;

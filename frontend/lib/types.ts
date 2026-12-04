@@ -21,6 +21,7 @@ export type Opportunity = {
   whatsAppUrl?: string;
   hasWrapUp?: boolean;
   callScore?: number;
+  customFields?: Record<string, unknown>;
 };
 
 export type Contact = {
@@ -30,6 +31,7 @@ export type Contact = {
   phone: string;
   tags: string[];
   created: string;
+  customFields?: Record<string, unknown>;
 };
 
 export type Page<T> = {
@@ -83,6 +85,7 @@ export type DailyPoint = {
   spend: number;
   cashCollected: number;
   revenue: number;
+  leads: number;
 };
 
 export type FunnelStep = {

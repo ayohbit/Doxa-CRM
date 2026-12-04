@@ -1,6 +1,7 @@
 package com.doxa.crm.dto.opportunity;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 
 public record UpdateOpportunityRequest(
@@ -10,6 +11,7 @@ public record UpdateOpportunityRequest(
         String revenueMonthly,
         UUID assignedUserId,
         String status,
-        String lostReason
+        String lostReason,
+        Map<String, Object> customFields
 ) {
 }

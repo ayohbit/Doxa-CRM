@@ -6,6 +6,7 @@ public record DailySeriesPoint(
         String day,
         BigDecimal spend,
         BigDecimal cashCollected,
-        BigDecimal revenue
+        BigDecimal revenue,
+        long leads
 ) {
 }

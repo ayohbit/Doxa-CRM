@@ -1,22 +1,29 @@
 package com.doxa.crm.config;
 
 import com.doxa.crm.domain.entity.Contact;
+import com.doxa.crm.domain.entity.CustomField;
+import com.doxa.crm.domain.entity.CustomObject;
 import com.doxa.crm.domain.entity.License;
 import com.doxa.crm.domain.entity.Opportunity;
 import com.doxa.crm.domain.entity.Pipeline;
 import com.doxa.crm.domain.entity.Stage;
 import com.doxa.crm.domain.entity.StageHistory;
+import com.doxa.crm.domain.entity.UiLayoutConfig;
 import com.doxa.crm.domain.entity.User;
+import com.doxa.crm.domain.enums.CustomFieldType;
 import com.doxa.crm.domain.enums.LicenseStatus;
 import com.doxa.crm.domain.enums.OpportunitySource;
 import com.doxa.crm.domain.enums.OpportunityStatus;
 import com.doxa.crm.domain.enums.UserRole;
 import com.doxa.crm.repository.ContactRepository;
+import com.doxa.crm.repository.CustomFieldRepository;
+import com.doxa.crm.repository.CustomObjectRepository;
 import com.doxa.crm.repository.LicenseRepository;
 import com.doxa.crm.repository.OpportunityRepository;
 import com.doxa.crm.repository.PipelineRepository;
 import com.doxa.crm.repository.StageHistoryRepository;
 import com.doxa.crm.repository.StageRepository;
+import com.doxa.crm.repository.UiLayoutConfigRepository;
 import com.doxa.crm.repository.UserRepository;
 import com.doxa.crm.util.PhoneNormalizer;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +44,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 @RequiredArgsConstructor
@@ -59,6 +67,9 @@ public class DatabaseSeeder implements ApplicationRunner {
     private final ContactRepository contactRepository;
     private final OpportunityRepository opportunityRepository;
     private final StageHistoryRepository stageHistoryRepository;
+    private final CustomObjectRepository customObjectRepository;
+    private final CustomFieldRepository customFieldRepository;
+    private final UiLayoutConfigRepository uiLayoutConfigRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Value("${app.seed.enabled:true}")
@@ -73,6 +84,7 @@ public class DatabaseSeeder implements ApplicationRunner {
 
         if (licenseRepository.count() > 0) {
             ensureDemoCredentials();
+            licenseRepository.findAll().forEach(this::seedCustomMetadata);
             return;
         }
 
@@ -145,6 +157,109 @@ public class DatabaseSeeder implements ApplicationRunner {
 
         log.info("Seed complete: {} contacts, {} opportunities", contacts.size(), opportunities.size());
         seedOtherTenantSample(otherLicense);
+        seedCustomMetadata(demoLicense);
+        seedCustomMetadata(otherLicense);
+    }
+
+    private void seedCustomMetadata(License license) {
+        seedObject(
+                license, "contacts", "Contact", "Contacts", "Users", 1,
+                List.of(
+                        new FieldSeed("name", "Name", CustomFieldType.TEXT, true, "Details", 0, 12, false, true, null),
+                        new FieldSeed("email", "Email", CustomFieldType.TEXT, false, "Details", 1, 6, false, true, null),
+                        new FieldSeed("phone", "Phone", CustomFieldType.TEXT, false, "Details", 2, 6, false, true, null),
+                        new FieldSeed("tags", "Tags", CustomFieldType.TEXT, false, "Details", 3, 12, false, true, null),
+                        new FieldSeed("createdAt", "Created", CustomFieldType.DATE, false, "Details", 4, 6, false, true, null)
+                ));
+        seedObject(
+                license, "opportunities", "Opportunity", "Opportunities", "Target", 2,
+                List.of(
+                        new FieldSeed("name", "Name", CustomFieldType.TEXT, true, "Details", 0, 12, false, true, null),
+                        new FieldSeed("stage", "Stage", CustomFieldType.TEXT, true, "Details", 1, 6, false, true, null),
+                        new FieldSeed("value", "Value", CustomFieldType.CURRENCY, false, "Details", 2, 6, false, true, null),
+                        new FieldSeed("adSet", "Ad Set", CustomFieldType.TEXT, false, "Details", 3, 12, true, true, null),
+                        new FieldSeed("revenueMonthly", "Revenue Monthly", CustomFieldType.TEXT, false, "Details", 4, 12, true, true, null),
+                        new FieldSeed("createdOn", "Created", CustomFieldType.DATE, false, "Details", 5, 6, true, true, null)
+                ));
+
+        seedLayout(license, "sidebar_menu", """
+                {"items":[{"key":"dashboard","label":"Dashboard","href":"/","order":0},{"key":"contacts","label":"Contacts","href":"/contacts","order":1},{"key":"opportunities","label":"Opportunities","href":"/opportunities","order":2}]}
+                """);
+        seedLayout(license, "contacts_table", """
+                {"fieldOrder":["name","email","phone","tags","createdAt"]}
+                """);
+        seedLayout(license, "opportunities_board", """
+                {"cardFieldKeys":["adSet","revenueMonthly","createdOn"],"tableFieldKeys":["name","stage","adSet","value","createdOn"],"stageOrder":[]}
+                """);
+    }
+
+    private void seedObject(
+            License license,
+            String name,
+            String label,
+            String pluralLabel,
+            String icon,
+            int menuOrder,
+            List<FieldSeed> fields
+    ) {
+        CustomObject object = customObjectRepository.findByLicenseIdAndName(license.getId(), name)
+                .orElseGet(() -> customObjectRepository.save(CustomObject.builder()
+                        .license(license)
+                        .name(name)
+                        .label(label)
+                        .pluralLabel(pluralLabel)
+                        .icon(icon)
+                        .menuOrder(menuOrder)
+                        .active(true)
+                        .build()));
+        for (FieldSeed seed : fields) {
+            if (customFieldRepository.existsByObjectIdAndFieldKey(object.getId(), seed.key())) {
+                continue;
+            }
+            customFieldRepository.save(CustomField.builder()
+                    .object(object)
+                    .fieldKey(seed.key())
+                    .label(seed.label())
+                    .fieldType(seed.type())
+                    .required(seed.required())
+                    .optionsJson(seed.options() == null ? List.of() : List.of(seed.options()))
+                    .section(seed.section())
+                    .positionOrder(seed.positionOrder())
+                    .gridWidth(seed.gridWidth())
+                    .showInKanban(seed.showInKanban())
+                    .showInTable(seed.showInTable())
+                    .build());
+        }
+    }
+
+    private void seedLayout(License license, String pageKey, String layoutJson) {
+        if (uiLayoutConfigRepository.findByLicenseIdAndPageKey(license.getId(), pageKey).isPresent()) {
+            return;
+        }
+        try {
+            uiLayoutConfigRepository.save(UiLayoutConfig.builder()
+                    .license(license)
+                    .pageKey(pageKey)
+                    .layoutJson(JsonMapper.builder().build().readValue(
+                            layoutJson, new tools.jackson.core.type.TypeReference<>() { }))
+                    .build());
+        } catch (tools.jackson.core.JacksonException exception) {
+            throw new IllegalStateException("Invalid default layout JSON for " + pageKey, exception);
+        }
+    }
+
+    private record FieldSeed(
+            String key,
+            String label,
+            CustomFieldType type,
+            boolean required,
+            String section,
+            int positionOrder,
+            int gridWidth,
+            boolean showInKanban,
+            boolean showInTable,
+            String options
+    ) {
     }
 
     private void seedOtherTenantSample(License otherLicense) {
